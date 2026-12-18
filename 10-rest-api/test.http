@@ -1,0 +1,56 @@
+GET http://localhost:3001/api/categories
+X-API-Key: RAHASIA
+Accept: application/json
+
+###
+
+POST http://localhost:3001/api/categories
+X-API-Key: RAHASIA
+Accept: application/json
+Content-Type: application/json
+
+{
+    "name": "Computer"
+}
+
+###
+
+POST http://localhost:3001/api/categories
+X-API-Key: RAHASIA
+Accept: application/json
+Content-Type: application/json
+
+{
+    "name": "Smartphone"
+}
+
+###
+
+POST http://localhost:3001/api/categories
+X-API-Key: RAHASIA
+Accept: application/json
+Content-Type: application/json
+
+{
+    "name": "TV"
+}
+
+###
+GET http://localhost:3001/api/categories/4
+X-API-Key: RAHASIA
+Accept: application/json
+
+###
+PUT http://localhost:3001/api/categories/2
+X-API-Key: RAHASIA
+Content-Type: application/json
+Accept: application/json
+
+{
+    "name": "Gadget"
+}
+
+###
+DELETE http://localhost:3001/api/categories/2
+X-API-Key: RAHASIA
+Accept: application/json

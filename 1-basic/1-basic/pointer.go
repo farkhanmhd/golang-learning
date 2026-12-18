@@ -1,0 +1,19 @@
+//go:build ignore
+
+package main
+
+import "fmt"
+
+type Address struct {
+	City, Province, Country string
+}
+
+func main() {
+	var address1 Address = Address{"Siantar", "North Sumatera", "Indonesia"}
+	var address2 *Address = &address1
+
+	address2.City = "Medan"
+
+	fmt.Println(address1)
+	fmt.Println(address2)
+}

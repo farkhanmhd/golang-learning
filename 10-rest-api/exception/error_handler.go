@@ -1,0 +1,76 @@
+package exception
+
+import (
+	"farkhanmhd/rest-api/helper"
+	"farkhanmhd/rest-api/model/web"
+	"net/http"
+
+	"github.com/go-playground/validator/v10"
+)
+
+func ErrorHandler(w http.ResponseWriter, r *http.Request, err any) {
+	if notFoundError(w, r, err) {
+		return
+	}
+
+	if validationError(w, r, err) {
+		return
+	}
+
+	internalServerError(w, r, err)
+}
+
+func validationError(w http.ResponseWriter, _ *http.Request, err any) bool {
+	exception, ok := err.(validator.ValidationErrors)
+
+	if ok {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusBadRequest)
+
+		webResponse := web.WebResponse{
+			Code:   http.StatusBadRequest,
+			Status: "BAD REQUEST",
+			Data:   exception.Error(),
+		}
+
+		helper.WriteToResponseBody(w, webResponse)
+		return true
+	} else {
+		return false
+	}
+
+}
+
+func notFoundError(w http.ResponseWriter, _ *http.Request, err any) bool {
+	exception, ok := err.(NotFoundError)
+
+	if ok {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusNotFound)
+
+		webResponse := web.WebResponse{
+			Code:   http.StatusNotFound,
+			Status: "NOT FOUND",
+			Data:   exception.Error,
+		}
+
+		helper.WriteToResponseBody(w, webResponse)
+		return true
+	} else {
+		return false
+	}
+
+}
+
+func internalServerError(w http.ResponseWriter, _ *http.Request, err any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusInternalServerError)
+
+	webResponse := web.WebResponse{
+		Code:   http.StatusInternalServerError,
+		Status: "INTERNAL SERVER ERROR",
+		Data:   err,
+	}
+
+	helper.WriteToResponseBody(w, webResponse)
+}

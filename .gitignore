@@ -1,0 +1,21 @@
+# Excluded folders
+video/
+golang-clean-architecture/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Go build & test artifacts
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+coverage.out
+
+# Local environment files
+.env
+.env.local

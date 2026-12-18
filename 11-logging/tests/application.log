@@ -1,0 +1,12 @@
+time="2026-10-23T16:56:30+07:00" level=warning msg=Warn
+time="2026-10-23T16:56:30+07:00" level=error msg=Error
+time="2026-10-23T16:56:58+07:00" level=trace msg=Trace
+time="2026-10-23T16:56:58+07:00" level=debug msg=Debug
+time="2026-10-23T16:56:58+07:00" level=info msg=Info
+time="2026-10-23T16:56:58+07:00" level=warning msg=Warn
+time="2026-10-23T16:56:58+07:00" level=error msg=Error
+time="2026-10-23T16:57:56+07:00" level=trace msg=Trace
+time="2026-10-23T16:57:56+07:00" level=debug msg=Debug
+time="2026-10-23T16:57:56+07:00" level=info msg=Info
+time="2026-10-23T16:57:56+07:00" level=warning msg=Warn
+time="2026-10-23T16:57:56+07:00" level=error msg=Error

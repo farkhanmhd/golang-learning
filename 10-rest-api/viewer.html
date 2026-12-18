@@ -1,0 +1,387 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <title>Scalar API Reference</title>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        background-color: #0d1117;
+        color: #e6edf3;
+      }
+      #upload-container {
+        display: none;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        min-height: 100vh;
+        padding: 24px;
+      }
+      .dropzone {
+        border: 2px dashed #30363d;
+        border-radius: 12px;
+        padding: 48px;
+        text-align: center;
+        max-width: 500px;
+        width: 100%;
+        background-color: #161b22;
+        cursor: pointer;
+        transition: border-color 0.2s, background-color 0.2s;
+      }
+      .dropzone:hover, .dropzone.dragover {
+        border-color: #58a6ff;
+        background-color: #1c2128;
+      }
+      .dropzone h2 {
+        margin-top: 0;
+        font-size: 1.3rem;
+      }
+      .dropzone p {
+        color: #8b949e;
+        margin-bottom: 20px;
+        font-size: 0.9rem;
+      }
+      .badge {
+        display: inline-block;
+        font-size: 0.75rem;
+        background: #238636;
+        color: #fff;
+        padding: 3px 8px;
+        border-radius: 12px;
+        margin-bottom: 16px;
+      }
+      .btn {
+        background-color: #238636;
+        color: #fff;
+        border: none;
+        padding: 10px 20px;
+        font-size: 0.95rem;
+        font-weight: 600;
+        border-radius: 6px;
+        cursor: pointer;
+      }
+      .btn:hover {
+        background-color: #2ea043;
+      }
+      #floating-bar {
+        position: fixed;
+        bottom: 16px;
+        right: 16px;
+        z-index: 99999;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        background: rgba(22, 27, 34, 0.94);
+        backdrop-filter: blur(8px);
+        padding: 8px 12px;
+        border-radius: 8px;
+        border: 1px solid #30363d;
+        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.6);
+        font-size: 0.8rem;
+      }
+      #file-indicator {
+        color: #8b949e;
+        margin-right: 4px;
+        max-width: 160px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      #floating-bar button {
+        background: #21262d;
+        color: #c9d1d9;
+        border: 1px solid #30363d;
+        padding: 6px 12px;
+        border-radius: 6px;
+        cursor: pointer;
+        font-size: 0.82rem;
+        font-weight: 500;
+      }
+      #floating-bar button:hover {
+        background: #30363d;
+        color: #fff;
+      }
+      #floating-bar button.primary {
+        background: #238636;
+        color: #fff;
+        border-color: #2ea043;
+      }
+      #floating-bar button.primary:hover {
+        background: #2ea043;
+      }
+      #error-banner {
+        display: none;
+        position: fixed;
+        top: 16px;
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 999999;
+        background: #b62324;
+        color: #fff;
+        padding: 10px 16px;
+        border-radius: 8px;
+        font-size: 0.88rem;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Error banner for invalid JSON/YAML -->
+    <div id="error-banner"></div>
+
+    <!-- Fallback standard file input -->
+    <input type="file" id="fallback-input" accept=".json,.yaml,.yml" style="display: none;" onchange="handleFallbackSelect(event)" />
+
+    <!-- Upload Screen (shown when no file is selected) -->
+    <div id="upload-container">
+      <div class="dropzone" id="dropzone" onclick="openFilePicker()">
+        <span class="badge">Live File Viewer</span>
+        <h2>Select OpenAPI Spec</h2>
+        <p>Your local changes will reflect on refresh</p>
+        <button class="btn" type="button">Select File from Disk</button>
+      </div>
+    </div>
+
+    <!-- Floating status & control bar -->
+    <div id="floating-bar" style="display: none;">
+      <span id="file-indicator"></span>
+      <button class="primary" onclick="manualReload()">⟳ Reload from Disk</button>
+      <button onclick="openFilePicker()">Change File</button>
+      <button onclick="resetAll()">Reset</button>
+    </div>
+
+    <script>
+      const DB_NAME = 'ScalarSpecDB';
+      const STORE_NAME = 'spec_handles';
+      let activeHandle = null;
+
+      function showError(msg) {
+        const b = document.getElementById('error-banner');
+        b.textContent = msg;
+        b.style.display = 'block';
+        setTimeout(() => { b.style.display = 'none'; }, 8000);
+      }
+
+      function openDB() {
+        return new Promise((resolve, reject) => {
+          const req = indexedDB.open(DB_NAME, 1);
+          req.onupgradeneeded = () => req.result.createObjectStore(STORE_NAME);
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error);
+        });
+      }
+
+      async function saveHandle(handle) {
+        try {
+          const db = await openDB();
+          return new Promise((resolve, reject) => {
+            const tx = db.transaction(STORE_NAME, 'readwrite');
+            tx.objectStore(STORE_NAME).put(handle, 'active_handle');
+            tx.oncomplete = () => resolve();
+            tx.onerror = () => reject(tx.error);
+          });
+        } catch(e) {}
+      }
+
+      async function getSavedHandle() {
+        try {
+          const db = await openDB();
+          return new Promise((resolve, reject) => {
+            const tx = db.transaction(STORE_NAME, 'readonly');
+            const req = tx.objectStore(STORE_NAME).get('active_handle');
+            req.onsuccess = () => resolve(req.result);
+            req.onerror = () => reject(req.error);
+          });
+        } catch (e) {
+          return null;
+        }
+      }
+
+      async function clearSavedHandle() {
+        try {
+          const db = await openDB();
+          const tx = db.transaction(STORE_NAME, 'readwrite');
+          tx.objectStore(STORE_NAME).delete('active_handle');
+        } catch (e) {}
+      }
+
+      async function init() {
+        activeHandle = await getSavedHandle();
+
+        // 1. Try reading live from handle if permission was already granted in this session
+        if (activeHandle) {
+          try {
+            const perm = await activeHandle.queryPermission({ mode: 'read' });
+            if (perm === 'granted') {
+              const file = await activeHandle.getFile();
+              const text = await file.text();
+              localStorage.setItem('cached_openapi_spec', text);
+              localStorage.setItem('cached_filename', file.name);
+            }
+          } catch (e) {
+            console.warn('Could not query handle permission:', e);
+          }
+        }
+
+        // 2. Load cached content
+        const cached = localStorage.getItem('cached_openapi_spec');
+        const filename = localStorage.getItem('cached_filename') || 'openapi.json';
+
+        if (cached) {
+          // Validate JSON if JSON
+          try {
+            if (cached.trim().startsWith('{')) {
+              JSON.parse(cached);
+            }
+          } catch(err) {
+            showError('Syntax Error in OpenAPI file: ' + err.message);
+          }
+          bootScalar(cached, filename);
+          startAutoWatcher();
+          return;
+        }
+
+        // 3. Fallback to upload UI
+        showUploadUI();
+      }
+
+      function bootScalar(specContent, filename) {
+        const bar = document.getElementById('floating-bar');
+        const indicator = document.getElementById('file-indicator');
+        bar.style.display = 'flex';
+        indicator.textContent = filename;
+        indicator.title = filename;
+
+        const specScript = document.createElement('script');
+        specScript.id = 'api-reference';
+        specScript.type = 'application/json';
+        specScript.textContent = specContent;
+        document.body.appendChild(specScript);
+
+        const scalarScript = document.createElement('script');
+        scalarScript.src = 'https://cdn.jsdelivr.net/npm/@scalar/api-reference';
+        document.body.appendChild(scalarScript);
+      }
+
+      function showUploadUI() {
+        const upload = document.getElementById('upload-container');
+        upload.style.display = 'flex';
+
+        const dropzone = document.getElementById('dropzone');
+        dropzone.addEventListener('dragover', (e) => {
+          e.preventDefault();
+          dropzone.classList.add('dragover');
+        });
+        dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragover'));
+        dropzone.addEventListener('drop', (e) => {
+          e.preventDefault();
+          dropzone.classList.remove('dragover');
+          if (e.dataTransfer.files.length > 0) {
+            readFallbackFile(e.dataTransfer.files[0]);
+          }
+        });
+      }
+
+      async function openFilePicker() {
+        if ('showOpenFilePicker' in window) {
+          try {
+            const [handle] = await window.showOpenFilePicker({
+              types: [
+                {
+                  description: 'OpenAPI Spec',
+                  accept: {
+                    'application/json': ['.json'],
+                    'application/yaml': ['.yaml', '.yml']
+                  }
+                }
+              ]
+            });
+            // User just clicked! Read file immediately in this user activation gesture:
+            const file = await handle.getFile();
+            const text = await file.text();
+            await saveHandle(handle);
+            localStorage.setItem('cached_openapi_spec', text);
+            localStorage.setItem('cached_filename', file.name);
+            location.reload();
+            return;
+          } catch (e) {
+            if (e.name === 'AbortError') return;
+            console.warn('showOpenFilePicker failed, falling back:', e);
+          }
+        }
+        document.getElementById('fallback-input').click();
+      }
+
+      function handleFallbackSelect(event) {
+        if (event.target.files.length > 0) {
+          readFallbackFile(event.target.files[0]);
+          event.target.value = '';
+        }
+      }
+
+      function readFallbackFile(file) {
+        const reader = new FileReader();
+        reader.onload = function(e) {
+          localStorage.setItem('cached_openapi_spec', e.target.result);
+          localStorage.setItem('cached_filename', file.name);
+          location.reload();
+        };
+        reader.readAsText(file);
+      }
+
+      // Manual reload button (runs on user click, so requestPermission is allowed)
+      async function manualReload() {
+        if (activeHandle) {
+          try {
+            let perm = await activeHandle.queryPermission({ mode: 'read' });
+            if (perm !== 'granted') {
+              perm = await activeHandle.requestPermission({ mode: 'read' });
+            }
+            if (perm === 'granted') {
+              const file = await activeHandle.getFile();
+              const text = await file.text();
+              localStorage.setItem('cached_openapi_spec', text);
+              location.reload();
+              return;
+            }
+          } catch(e) {
+            console.warn(e);
+          }
+        }
+        location.reload();
+      }
+
+      function startAutoWatcher() {
+        window.addEventListener('focus', async () => {
+          if (activeHandle) {
+            try {
+              const perm = await activeHandle.queryPermission({ mode: 'read' });
+              if (perm === 'granted') {
+                const file = await activeHandle.getFile();
+                const text = await file.text();
+                if (text !== localStorage.getItem('cached_openapi_spec')) {
+                  localStorage.setItem('cached_openapi_spec', text);
+                  location.reload();
+                }
+              }
+            } catch (e) {}
+          }
+        });
+      }
+
+      async function resetAll() {
+        await clearSavedHandle();
+        localStorage.removeItem('cached_openapi_spec');
+        localStorage.removeItem('cached_filename');
+        location.reload();
+      }
+
+      init();
+    </script>
+  </body>
+</html>

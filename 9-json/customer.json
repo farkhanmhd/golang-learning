@@ -1,0 +1,9 @@
+{
+  "Name": "Farkhan",
+  "Age": 19,
+  "Hobbies": ["Never", "Gonna", "Give", "You", "Up"],
+  "Addresses": [
+    { "Street": "Stamford Bridge", "City": "London" },
+    { "Street": "Manhattan", "City": "New York City" }
+  ]
+}
